@@ -88,7 +88,7 @@ const OFFLINE_SEED = {
   ipr: [
     {
       id: 1, competency: 'Стратегическое управление', deficit_score: 35,
-      recommended_module: 'Модуль ДПО «Стратегическое управление и проектная деятельность» (72 ч)',
+      recommended_module: 'Модуль ДПО «Стратегическое управление и проектная деятельность»',
       action_format: 'Стратегическая лаборатория + онлайн-курс',
       target_result: 'Проект обновленной программы развития школы на 2027–2030 гг.',
       deadline: '2026-12-15', status: 'in_progress', mentor_name: 'Забнева Э. И., д-р филос. наук'
@@ -125,20 +125,20 @@ const OFFLINE_SEED = {
       file_path: '', verification_status: 'approved', expert_comment: 'Объективность оценивания подтверждена независимым мониторингом.', created_at: '2026-10-15T12:00:00Z'
     },
     {
-      id: 3, title: 'Удостоверение о повышении квалификации: «Менеджмент в образовании» (144 ч)', category: 'prof_development',
+      id: 3, title: 'Удостоверение о повышении квалификации: «Менеджмент в образовании»', category: 'prof_development',
       description: 'ФГАОУ ДПО «Академия Минпросвещения России», рег. номер 77/4921.',
       file_path: '', verification_status: 'approved', expert_comment: 'Зачтено в счёт обязательного модуля ДПО.', created_at: '2026-11-01T08:00:00Z'
     }
   ],
   dialogue: [
     {
-      id: 1, author_name: 'Смирнов М. В.', author_role: 'Заместитель по УВР', author_workplace: 'Лицей № 84 г. Новокузнецка',
+      id: 1, author_name: 'Участник проекта', author_role: 'Заместитель по УВР', author_workplace: 'Лицей № 84 г. Новокузнецка',
       question_text: 'Как правильно оформить доплату за наставничество в локальном Положении об оплате труда по методике парного руководства?',
       status: 'answered', answer_text: 'Рекомендуется включить фиксированную стимулирующую надбавку в Положение об оплате труда ОО на основании Распоряжения Минпросвещения РФ № Р-145 и методических рекомендаций ИРО Кузбасса (раздел 4). Приказ издаётся ежегодно по результатам соглашения сторон.',
-      expert_name: 'Вербицкая И. В. (эксперт Лиги)', created_at: '2026-11-10T10:00:00Z'
+      expert_name: 'Лига экспертов ИРО Кузбасса', created_at: '2026-11-10T10:00:00Z'
     },
     {
-      id: 2, author_name: 'Кузнецова Е. П.', author_role: 'Кадровый резерв', author_workplace: 'Гимназия № 72 г. Прокопьевска',
+      id: 2, author_name: 'Участник проекта', author_role: 'Кадровый резерв', author_workplace: 'Гимназия № 72 г. Прокопьевска',
       question_text: 'Какие подтверждающие документы в портфолио имеют наивысший вес при аттестации кандидата на должность руководителя ОО?',
       status: 'answered', answer_text: 'Наибольший вес имеют: 1) Подтверждённая динамика образовательных результатов ОО/класса за 3 года (ВСОКО/ГИА); 2) Защищённый управленческий проект развития ОО; 3) Результаты независимой диагностики дефицитов ИРО Кузбасса.',
       expert_name: 'Комиссия Лиги директоров Кузбасса', created_at: '2026-11-14T15:20:00Z'
@@ -655,7 +655,7 @@ function renderSelfAssessment() {
 
     row.innerHTML = `
       <div class="sa-info">
-        <span class="sa-title">${q.code}. ${q.title}</span>
+        <span class="sa-title">${q.code || String(i + 1).padStart(2, '0')}. ${q.title}</span>
         <span class="sa-desc">${q.text}</span>
       </div>
       <div class="likert-group">${buttons}</div>
@@ -715,7 +715,7 @@ async function submitSelfAssessment() {
         <div style="height:5px;background:var(--border);border-radius:3px;margin:8px 0">
           <div style="height:5px;width:${score * 25}%;background:var(--ink);border-radius:3px"></div>
         </div>
-        <div style="font-size:12px;color:var(--ink-muted)">Рекомендация для ИПР: <b>${comp.module}</b> (${comp.lab})</div>
+        <div style="font-size:12px;color:var(--ink-muted)">Рекомендация для ИПР: <b>${comp.module}</b></div>
       </div>
     `;
   });
@@ -763,9 +763,10 @@ function renderTest() {
 
   TEST_QUESTIONS.forEach((t, i) => {
     if (i === 0 || TEST_QUESTIONS[i - 1].d !== t.d) {
+      const dirName = t.dir || (COMPETENCIES[t.d] && COMPETENCIES[t.d].title) || '';
       html += `
         <h4 style="margin:24px 0 10px;font-size:13px;color:var(--accent);letter-spacing:0.06em;text-transform:uppercase;font-weight:800">
-          Направление ${t.d + 1}: ${t.dir}
+          Направление ${t.d + 1}: ${dirName}
         </h4>
       `;
     }
@@ -895,8 +896,26 @@ async function submitTest() {
 }
 
 // ── Multi-tier Normative and Methodological Library ──
-let currentDocFilter = 'all';
 let currentDocSearch = '';
+
+const DOC_GROUP_META = {
+  federal: {
+    title: 'Федеральный уровень',
+    icon: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 10h16M2 10l10-7 10 7M6 10v8M10 10v8M14 10v8M18 10v8M3 18h18M2 21h20"/></svg>'
+  },
+  regional: {
+    title: 'Региональный уровень (Кузбасс)',
+    icon: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>'
+  },
+  local: {
+    title: 'Локальные нормативные акты (модельные для ОО)',
+    icon: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>'
+  },
+  methodological: {
+    title: 'Методические материалы',
+    icon: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>'
+  }
+};
 
 async function renderNormativeLibrary() {
   const normBox = document.getElementById('normLib');
@@ -928,33 +947,11 @@ async function renderNormativeLibrary() {
     }
   }
 
-  // Обновляем счётчики на плашках
-  const docs = state.allDocuments;
-  const setCnt = (id, count) => { const el = document.getElementById(id); if (el) el.textContent = count; };
-  setCnt('cntDocAll', docs.length);
-  setCnt('cntDocFed', docs.filter(d => d.category === 'federal' || d.category === 'normative').length);
-  setCnt('cntDocReg', docs.filter(d => d.category === 'regional').length);
-  setCnt('cntDocLoc', docs.filter(d => d.category === 'local').length);
-  setCnt('cntDocMeth', docs.filter(d => d.category === 'methodological').length);
-
   setupHelpFilterEvents();
   filterAndDisplayDocs();
 }
 
 function setupHelpFilterEvents() {
-  const pillsBox = document.getElementById('helpCategoryFilters');
-  if (pillsBox && !pillsBox.dataset.bound) {
-    pillsBox.dataset.bound = 'true';
-    pillsBox.querySelectorAll('button').forEach(btn => {
-      btn.onclick = () => {
-        pillsBox.querySelectorAll('button').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        currentDocFilter = btn.dataset.cat || 'all';
-        filterAndDisplayDocs();
-      };
-    });
-  }
-
   const searchInp = document.getElementById('helpDocSearch');
   if (searchInp && !searchInp.dataset.bound) {
     searchInp.dataset.bound = 'true';
@@ -971,18 +968,13 @@ function filterAndDisplayDocs() {
 
   const query = (currentDocSearch || '').trim().toLowerCase();
   const filtered = state.allDocuments.filter(d => {
-    const matchCat = currentDocFilter === 'all' || 
-      (currentDocFilter === 'federal' && (d.category === 'federal' || d.category === 'normative')) ||
-      d.category === currentDocFilter;
-    
-    if (!matchCat) return false;
     if (!query) return true;
     return (d.title && d.title.toLowerCase().includes(query)) ||
            (d.description && d.description.toLowerCase().includes(query));
   });
 
   if (filtered.length === 0) {
-    normBox.innerHTML = '<div style="grid-column: 1 / -1; padding: 36px 20px; text-align: center; color: var(--ink-muted); font-size: 14px; background: var(--surface-subtle); border-radius: var(--radius-sm); border: 1px dashed var(--border);">Документов по заданному фильтру или запросу не найдено</div>';
+    normBox.innerHTML = '<div style="padding: 36px 20px; text-align: center; color: var(--ink-muted); font-size: 14px; background: var(--surface-subtle); border-radius: var(--radius-sm); border: 1px dashed var(--border);">Документов по запросу не найдено</div>';
     return;
   }
 
@@ -1002,7 +994,7 @@ function filterAndDisplayDocs() {
     }
   };
 
-  normBox.innerHTML = filtered.map(d => `
+  const cardHtml = (d) => `
     <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;padding:18px 20px;border:1px solid var(--border)">
       <div>
         <div style="margin-bottom:6px">${getBadge(d.category)}</div>
@@ -1013,7 +1005,37 @@ function filterAndDisplayDocs() {
         ${d.url ? `<a href="${escapeHtml(d.url)}" target="_blank" rel="noopener" class="btn sm outline" style="display:inline-flex;align-items:center;gap:6px">Открыть первоисточник ↗</a>` : ''}
       </div>
     </div>
-  `).join('');
+  `;
+
+  const openGroups = state.openDocGroups || (state.openDocGroups = new Set());
+  normBox.innerHTML = Object.keys(DOC_GROUP_META).map(cat => {
+    const items = filtered.filter(d => d.category === cat || (cat === 'federal' && d.category === 'normative'));
+    if (!items.length) return '';
+    const meta = DOC_GROUP_META[cat];
+    const isOpen = query ? true : openGroups.has(cat);
+    return `
+      <div class="doc-acc${isOpen ? ' open' : ''}" data-cat="${cat}">
+        <button class="doc-acc-head" type="button" aria-expanded="${isOpen}">
+          ${meta.icon}
+          <span>${meta.title}</span>
+          <span class="doc-acc-count">${items.length}</span>
+          <svg class="doc-acc-chev" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+        <div class="doc-acc-body">
+          <div class="grid g2">${items.map(cardHtml).join('')}</div>
+        </div>
+      </div>`;
+  }).join('');
+
+  normBox.querySelectorAll('.doc-acc-head').forEach(head => {
+    head.onclick = () => {
+      const acc = head.closest('.doc-acc');
+      acc.classList.toggle('open');
+      const cat = acc.dataset.cat;
+      if (acc.classList.contains('open')) openGroups.add(cat); else openGroups.delete(cat);
+      head.setAttribute('aria-expanded', acc.classList.contains('open') ? 'true' : 'false');
+    };
+  });
 }
 
 // ── Site Content Dynamic Loader ──
@@ -1039,7 +1061,7 @@ async function loadAndApplySiteContent() {
     }
     if (c.mission_text) {
       document.querySelectorAll('.mission-box p, .schema-box.mission').forEach(el => {
-        el.innerHTML = `<b>МИССИЯ:</b> ${escapeHtml(c.mission_text)}`;
+        el.innerHTML = escapeHtml(c.mission_text);
       });
     }
     if (c.quote_text) {
@@ -1058,7 +1080,6 @@ async function loadAndApplySiteContent() {
     setStat('homeStatVal1', 'homeStatLbl1', c.stat_val_1, c.stat_lbl_1);
     setStat('homeStatVal2', 'homeStatLbl2', c.stat_val_2, c.stat_lbl_2);
     setStat('homeStatVal3', 'homeStatLbl3', c.stat_val_3, c.stat_lbl_3);
-    setStat('homeStatVal4', 'homeStatLbl4', c.stat_val_4, c.stat_lbl_4);
 
     // About
     if (c.about_title) {
@@ -1067,7 +1088,7 @@ async function loadAndApplySiteContent() {
     }
     if (c.about_lead) {
       const el = document.querySelector('#p-about p.lead');
-      if (el) el.textContent = c.about_lead;
+      if (el) el.innerHTML = c.about_lead.split(/\n+/).map(escapeHtml).join('<br>');
     }
     if (c.about_goal) {
       document.querySelectorAll('.schema-box.goal').forEach(el => {
@@ -1173,7 +1194,7 @@ async function loadAndApplySiteContent() {
 
 const ALL_ADMIN_KEYS = [
   'hero_title', 'hero_subtitle', 'hero_inst', 'mission_text', 'quote_text', 'quote_author',
-  'stat_val_1', 'stat_lbl_1', 'stat_val_2', 'stat_lbl_2', 'stat_val_3', 'stat_lbl_3', 'stat_val_4', 'stat_lbl_4',
+  'stat_val_1', 'stat_lbl_1', 'stat_val_2', 'stat_lbl_2', 'stat_val_3', 'stat_lbl_3',
   'about_title', 'about_lead', 'about_goal', 'about_tasks', 'about_uniqueness', 'about_results_2030',
   'contacts_phone', 'contacts_email', 'contacts_address', 'contacts_workhours',
   'comp_01_title', 'comp_01_desc', 'comp_01_quote',
@@ -2610,13 +2631,13 @@ async function loadDialogueFeed() {
           <div style="font-size:14px;font-weight:700;color:var(--ink);margin-bottom:4px">${escapeHtml(q.question_text)}</div>
           <div style="font-size:12px;color:var(--ink-muted);display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px">
             <span class="badge b-i">${escapeHtml(q.category)}</span>
-            <span>${escapeHtml(q.author_name)} (${escapeHtml(q.author_role || 'Руководитель')})</span>
+            <span>${escapeHtml(q.author_role || 'Руководитель')}</span>
             <span class="badge ${isAnswered ? 'b-g' : 'b-a'}">${isAnswered ? 'Ответ дан' : 'В работе'}</span>
           </div>
 
           ${isAnswered ? `
             <div style="margin-top:12px;background:var(--surface-subtle);border-left:3px solid var(--success);padding:10px 14px;border-radius:0 var(--radius-sm) var(--radius-sm) 0;font-size:13px">
-              <b style="color:var(--ink)">Ответ эксперта (${escapeHtml(q.expert_name || 'Лига экспертов ИРО Кузбасса')}):</b>
+              <b style="color:var(--ink)">Ответ эксперта (Лига экспертов ИРО Кузбасса):</b>
               <p style="margin:4px 0 0;color:var(--ink-secondary)">${escapeHtml(q.answer_text)}</p>
             </div>
           ` : ''}

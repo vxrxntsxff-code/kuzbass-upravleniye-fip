@@ -2037,3 +2037,52 @@ header.top.scrolled {
   display: block !important;
 }
 
+/* ── Аккордеон библиотеки документов («В помощь руководителю») ── */
+.doc-acc-stack { display: block; }
+.doc-acc {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  margin-bottom: 12px;
+  overflow: hidden;
+}
+.doc-acc-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 15px 18px;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  font-family: inherit;
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--ink);
+  text-align: left;
+  transition: background 0.15s ease;
+}
+.doc-acc-head:hover { background: var(--surface-subtle); }
+.doc-acc-head > svg:first-child { color: var(--accent-blue); flex: none; }
+.doc-acc-count {
+  margin-left: auto;
+  flex: none;
+  min-width: 26px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--accent-tint, var(--surface-subtle));
+  color: var(--accent-blue);
+  font-size: 12px;
+  font-weight: 800;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.doc-acc-chev { flex: none; color: var(--ink-muted); transition: transform 0.2s ease; }
+.doc-acc.open .doc-acc-chev { transform: rotate(180deg); }
+.doc-acc-body { display: none; padding: 4px 18px 18px; }
+.doc-acc.open .doc-acc-body { display: block; }
+@media (max-width: 680px) {
+  .doc-acc-head { font-size: 13px; padding: 13px 14px; }
+  .doc-acc-body { padding: 4px 12px 14px; }
+}
+
