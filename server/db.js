@@ -153,6 +153,9 @@ function initSchema() {
       type TEXT NOT NULL DEFAULT 'test', -- 'test' or 'self_assessment'
       competency_index INTEGER NOT NULL DEFAULT 0, -- 0..4
       question_text TEXT NOT NULL,
+      scenario TEXT, -- описание управленческой ситуации (для кейс-заданий)
+      subcompetency TEXT, -- компетенция внутри направления (например, «Стратегическое мышление»)
+      material_key TEXT, -- ключ официального материала ИРО (NULL для ручных вопросов)
       options_json TEXT, -- JSON array of strings
       correct_index INTEGER DEFAULT 0,
       explanation TEXT,
@@ -214,6 +217,9 @@ function migrateSchema() {
       type TEXT NOT NULL DEFAULT 'test',
       competency_index INTEGER NOT NULL DEFAULT 0,
       question_text TEXT NOT NULL,
+      scenario TEXT,
+      subcompetency TEXT,
+      material_key TEXT,
       options_json TEXT,
       correct_index INTEGER DEFAULT 0,
       explanation TEXT,
@@ -222,6 +228,12 @@ function migrateSchema() {
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     );
   `);
+
+  // Миграция уже существующей БД: новые поля диагностических материалов
+  const diagCols = db.prepare('PRAGMA table_info(diagnostic_questions)').all().map(c => c.name);
+  if (!diagCols.includes('scenario')) db.exec('ALTER TABLE diagnostic_questions ADD COLUMN scenario TEXT');
+  if (!diagCols.includes('subcompetency')) db.exec('ALTER TABLE diagnostic_questions ADD COLUMN subcompetency TEXT');
+  if (!diagCols.includes('material_key')) db.exec('ALTER TABLE diagnostic_questions ADD COLUMN material_key TEXT');
 
   // Убеждаемся, что администратор существует в уже существующей БД
   try {
@@ -967,35 +979,19 @@ function seedSiteMedia() {
 
 // ── Управление диагностикой (вопросы теста и самооценки) ──
 function seedDiagnosticQuestions() {
-  const count = db.prepare('SELECT COUNT(*) as cnt FROM diagnostic_questions').get().cnt;
-  if (count > 0) return;
-
   try {
-    const { TEST_QUESTIONS, SA_QUESTIONS } = require('../public/js/data');
-    const insert = db.prepare(`
-      INSERT INTO diagnostic_questions (type, competency_index, question_text, options_json, correct_index, explanation, order_num)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
-    `);
+    const materials = require('../public/js/diagnostic-materials.js');
+    const { SA_QUESTIONS } = require('../public/js/data');
 
-    // Вопросы тестирования (20 вопросов)
-    if (Array.isArray(TEST_QUESTIONS)) {
-      TEST_QUESTIONS.forEach((q, idx) => {
-        insert.run(
-          'test',
-          typeof q.d === 'number' ? q.d : 0,
-          q.q || '',
-          JSON.stringify(Array.isArray(q.o) ? q.o : []),
-          typeof q.c === 'number' ? q.c : 0,
-          q.e || '',
-          idx + 1
-        );
-      });
-    }
-
-    // Вопросы самооценки (5 направлений)
-    if (Array.isArray(SA_QUESTIONS)) {
+    // Лист самооценки (5 направлений) — добавляем, если его ещё нет
+    const saCount = db.prepare("SELECT COUNT(*) as cnt FROM diagnostic_questions WHERE type = 'self_assessment'").get().cnt;
+    if (saCount === 0 && Array.isArray(SA_QUESTIONS)) {
+      const insertSa = db.prepare(`
+        INSERT INTO diagnostic_questions (type, competency_index, question_text, options_json, correct_index, explanation, order_num)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+      `);
       SA_QUESTIONS.forEach((sa, idx) => {
-        insert.run(
+        insertSa.run(
           'self_assessment',
           typeof sa.id === 'number' ? sa.id : idx,
           sa.text || '',
@@ -1005,6 +1001,39 @@ function seedDiagnosticQuestions() {
           idx + 1
         );
       });
+    }
+
+    // Официальные диагностические материалы ИРО Кузбасса (9 компетенций, 231 задание).
+    // При первом запуске заменяют старые 20 шаблонных вопросов; далее не дублируются.
+    const officialCount = db.prepare("SELECT COUNT(*) as cnt FROM diagnostic_questions WHERE material_key IS NOT NULL").get().cnt;
+    if (officialCount > 0 || !Array.isArray(materials) || materials.length === 0) return;
+
+    db.exec('BEGIN');
+    try {
+      db.prepare("DELETE FROM diagnostic_questions WHERE type = 'test'").run();
+      const insert = db.prepare(`
+        INSERT INTO diagnostic_questions
+          (type, competency_index, question_text, scenario, subcompetency, material_key,
+           options_json, correct_index, explanation, order_num)
+        VALUES ('test', ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `);
+      materials.forEach((m, idx) => {
+        insert.run(
+          typeof m.d === 'number' ? m.d : 0,
+          m.q || '',
+          m.scenario || '',
+          m.competency || '',
+          `official:${m.competency || ''}:${m.num || idx + 1}`,
+          JSON.stringify(Array.isArray(m.o) ? m.o : []),
+          typeof m.c === 'number' ? m.c : 0,
+          m.e || '',
+          idx + 1
+        );
+      });
+      db.exec('COMMIT');
+    } catch (err) {
+      db.exec('ROLLBACK');
+      throw err;
     }
   } catch (err) {
     console.error('Ошибка сидирования вопросов диагностики:', err.message);

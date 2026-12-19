@@ -1038,6 +1038,33 @@ nav.main a.on {
   color: var(--ink);
   margin-bottom: 12px;
 }
+.test-q-card .q-scenario {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ink-secondary);
+  background: var(--surface-subtle);
+  border-left: 3px solid var(--border);
+  padding: 8px 12px;
+  margin-bottom: 12px;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+.test-subtitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 18px 0 10px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.test-subtitle::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent-blue);
+  flex: 0 0 auto;
+}
 .test-option {
   display: flex;
   align-items: flex-start;

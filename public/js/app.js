@@ -110,7 +110,7 @@ const OFFLINE_SEED = {
   ],
   diagnostics: [
     { id: 1, type: 'self_assessment', score_percent: 75, deficit_level: 'above_average', summary_text: 'Выше среднего уровня (75%). Самооценка.', created_at: '2026-09-15T09:00:00Z' },
-    { id: 2, type: 'test_20', score_percent: 85, deficit_level: 'low', summary_text: 'Тест 20 заданий: 17/20 (85%). Низкий уровень дефицитов.', created_at: '2026-10-20T11:30:00Z' },
+    { id: 2, type: 'test_20', score_percent: 85, deficit_level: 'low', summary_text: 'Комплексный тест: 17/20 (85%). Низкий уровень дефицитов.', created_at: '2026-10-20T11:30:00Z' },
     { id: 3, type: 'test_20', score_percent: 90, deficit_level: 'low', summary_text: 'Комплексный тест: 18/20 (90%). Низкий уровень дефицитов.', created_at: '2026-11-12T14:15:00Z' }
   ],
   portfolio: [
@@ -747,10 +747,13 @@ async function submitSelfAssessment() {
 
 function updateTestProgress() {
   const answeredCount = Object.keys(state.testAnswers).length;
+  const totalCount = TEST_QUESTIONS.length;
   const countEl = document.getElementById('testAnsweredCount');
+  const totalEl = document.getElementById('testTotalCount');
   const fillEl = document.getElementById('testProgressFill');
   if (countEl) countEl.textContent = answeredCount;
-  if (fillEl) fillEl.style.width = `${Math.min(100, Math.round((answeredCount / TEST_QUESTIONS.length) * 100))}%`;
+  if (totalEl) totalEl.textContent = totalCount;
+  if (fillEl) fillEl.style.width = `${totalCount ? Math.min(100, Math.round((answeredCount / totalCount) * 100)) : 0}%`;
 }
 
 // ── Comprehensive Test ──
@@ -765,22 +768,28 @@ function renderTest() {
     if (i === 0 || TEST_QUESTIONS[i - 1].d !== t.d) {
       const dirName = t.dir || (COMPETENCIES[t.d] && COMPETENCIES[t.d].title) || '';
       html += `
-        <h4 style="margin:24px 0 10px;font-size:13px;color:var(--accent);letter-spacing:0.06em;text-transform:uppercase;font-weight:800">
-          Направление ${t.d + 1}: ${dirName}
+        <h4 class="test-direction" style="margin:24px 0 10px;font-size:13px;color:var(--accent);letter-spacing:0.06em;text-transform:uppercase;font-weight:800">
+          Направление ${t.d + 1}: ${escapeHtml(dirName)}
         </h4>
       `;
+    }
+    if (t.competency && (i === 0 || TEST_QUESTIONS[i - 1].competency !== t.competency || TEST_QUESTIONS[i - 1].d !== t.d)) {
+      html += `<div class="test-subtitle">${escapeHtml(t.competency)}</div>`;
     }
 
     const options = (t.oShown || t.o).map((opt, optIndex) => `
       <label class="test-option">
         <input type="radio" name="test_q_${i}" value="${optIndex}" ${state.testAnswers[i] === optIndex ? 'checked' : ''}>
-        <span>${opt}</span>
+        <span>${escapeHtml(opt)}</span>
       </label>
     `).join('');
 
+    const scenarioHtml = t.scenario ? `<div class="q-scenario">${escapeHtml(t.scenario)}</div>` : '';
+
     html += `
       <div class="test-q-card">
-        <div class="q-title"><b>${i + 1}.</b> ${t.q}</div>
+        ${scenarioHtml}
+        <div class="q-title"><b>${i + 1}.</b> ${escapeHtml(t.q)}</div>
         <div>${options}</div>
         <div id="test_exp_${i}" class="test-explanation" style="display:none"></div>
       </div>
@@ -800,21 +809,28 @@ function renderTest() {
 }
 
 async function submitTest() {
+  const totalCount = TEST_QUESTIONS.length;
   const answeredCount = Object.keys(state.testAnswers).length;
-  if (answeredCount < TEST_QUESTIONS.length) {
-    showToast(`Ответьте на все 20 заданий (осталось: ${TEST_QUESTIONS.length - answeredCount})`, true);
+  if (!totalCount) {
+    showToast('Вопросы диагностики не загружены', true);
+    return;
+  }
+  if (answeredCount < totalCount) {
+    showToast(`Ответьте на все ${totalCount} заданий (осталось: ${totalCount - answeredCount})`, true);
     return;
   }
 
   let correctCount = 0;
   const dirScores = [0, 0, 0, 0, 0];
+  const dirTotals = [0, 0, 0, 0, 0];
 
   TEST_QUESTIONS.forEach((t, i) => {
+    if (typeof t.d === 'number' && dirTotals[t.d] !== undefined) dirTotals[t.d]++;
     const userChoice = state.testAnswers[i];
     const isCorrect = userChoice === t.cShown;
     if (isCorrect) {
       correctCount++;
-      dirScores[t.d]++;
+      if (typeof t.d === 'number' && dirScores[t.d] !== undefined) dirScores[t.d]++;
     }
 
     const expBox = document.getElementById(`test_exp_${i}`);
@@ -823,14 +839,19 @@ async function submitTest() {
       expBox.style.background = isCorrect ? 'var(--success-tint)' : 'var(--danger-tint)';
       expBox.style.border = `1px solid ${isCorrect ? '#a7f3d0' : '#fecaca'}`;
       expBox.style.color = isCorrect ? 'var(--success)' : 'var(--danger)';
+      const correctText = (t.oShown || t.o)[t.cShown] || '';
+      const explanationHtml = t.e
+        ? `<div style="margin-top:6px;color:var(--ink-secondary);font-size:12.5px">${escapeHtml(t.e)}</div>`
+        : '';
       expBox.innerHTML = `
-        <b>${isCorrect ? 'Верный ответ.' : `Неверно. Правильный ответ: «${(t.oShown || t.o)[t.cShown]}».`}</b>
-        <div style="margin-top:6px;color:var(--ink-secondary);font-size:12.5px">${t.e}</div>
+        <b>${isCorrect ? 'Верный ответ.' : `Неверно. Правильный ответ: «${escapeHtml(correctText)}».`}</b>
+        ${explanationHtml}
       `;
     }
   });
 
-  const pct = Math.round((correctCount / TEST_QUESTIONS.length) * 100);
+  const pct = Math.round((correctCount / totalCount) * 100);
+  const dirPercents = dirTotals.map((tot, idx) => tot ? Math.round((dirScores[idx] / tot) * 100) : 0);
   const def = calculateDeficitLevel(pct);
   const resBox = document.getElementById('testRes');
   resBox.className = 'diag-result-card on';
@@ -841,7 +862,7 @@ async function submitTest() {
       <div>
         <div style="font-size:12px;font-weight:700;color:var(--ink-muted);text-transform:uppercase;letter-spacing:0.04em">Результат комплексного теста</div>
         <div class="score-num" style="color:${def.color}">${pct}%</div>
-        <h3 style="margin:4px 0 2px;font-size:16px">${def.name} · ${correctCount} из ${TEST_QUESTIONS.length} верно</h3>
+        <h3 style="margin:4px 0 2px;font-size:16px">${def.name} · ${correctCount} из ${totalCount} верно</h3>
         <p style="margin:0;font-size:13.5px;color:var(--ink-secondary)">${def.desc}</p>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -856,14 +877,16 @@ async function submitTest() {
 
   COMPETENCIES.forEach((comp, idx) => {
     const sc = dirScores[idx];
+    const tot = dirTotals[idx];
+    const scPct = dirPercents[idx];
     summaryHtml += `
       <div style="margin-top:10px;background:var(--surface-subtle);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 14px;font-size:13px">
-        <div style="display:flex;justify-content:space-between;font-weight:700">
+        <div style="display:flex;justify-content:space-between;font-weight:700;gap:10px;flex-wrap:wrap">
           <span>${comp.title}</span>
-          <span style="font-variant-numeric:tabular-nums">${sc} / 4 заданий верно</span>
+          <span style="font-variant-numeric:tabular-nums">${tot ? `${sc} / ${tot} заданий верно (${scPct}%)` : 'заданий нет'}</span>
         </div>
         <div style="height:5px;background:var(--border);border-radius:3px;margin:8px 0">
-          <div style="height:5px;width:${sc * 25}%;background:var(--ink);border-radius:3px"></div>
+          <div style="height:5px;width:${scPct}%;background:var(--ink);border-radius:3px"></div>
         </div>
         <div style="font-size:12px;color:var(--ink-muted)">Рекомендуемый трек: <b>${comp.module}</b></div>
       </div>
@@ -881,8 +904,12 @@ async function submitTest() {
           type: 'test_20',
           score_percent: pct,
           deficit_level: def.level,
-          summary_text: `Тест 20 заданий: ${correctCount}/20 (${pct}%). ${def.name}.`,
-          details: { competencyScores: dirScores }
+          summary_text: `Комплексный тест: ${correctCount} из ${totalCount} (${pct}%). ${def.name}.`,
+          details: {
+            competencyScores: dirScores,
+            competencyTotals: dirTotals,
+            competencyPercents: dirPercents
+          }
         })
       });
       showToast('Результат теста сохранён в личном кабинете');
@@ -2009,7 +2036,7 @@ async function exportOfficialProgress(targetUserId) {
     ? `<tr><td colspan="5" style="text-align:center;padding:14px">Данные срезов отсутствуют</td></tr>`
     : sortedDiags.map((d, i) => {
         const dt = new Date(d.created_at).toLocaleDateString('ru-RU') + ' ' + new Date(d.created_at).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
-        const typeStr = d.type === 'self_assessment' ? 'Лист самооценки' : (d.type === 'test_20' ? 'Комплексный тест (20 ситуаций)' : 'Диагностический срез');
+        const typeStr = d.type === 'self_assessment' ? 'Лист самооценки' : (d.type === 'test_20' ? 'Комплексный тест' : 'Диагностический срез');
         return `
           <tr>
             <td style="text-align:center">${i + 1}</td>
@@ -2218,6 +2245,12 @@ function toggleAdminDiagForm(show, resetData = false) {
     document.getElementById('admDiagFormTitle').textContent = 'Новый вопрос диагностики';
     document.getElementById('admDiagQ_id').value = '';
     document.getElementById('admDiagQ_text').value = '';
+    const scenarioEl = document.getElementById('admDiagQ_scenario');
+    if (scenarioEl) scenarioEl.value = '';
+    const subcompEl = document.getElementById('admDiagQ_subcomp');
+    if (subcompEl) subcompEl.value = '';
+    const compSel = document.getElementById('admDiagQ_comp');
+    if (compSel) compSel.value = '0';
     document.getElementById('admDiagQ_explanation').value = '';
     document.getElementById('admDiagOpt_0').value = '';
     document.getElementById('admDiagOpt_1').value = '';
@@ -2280,8 +2313,10 @@ function renderAdminDiagQuestions() {
             <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px;flex-wrap:wrap">
               <span class="badge ${isTest ? 'b-b' : 'b-g'}">${isTest ? 'Тест (Кейс-ситуация)' : 'Лист самооценки'}</span>
               <span style="font-size:12px;font-weight:600;color:var(--ink-muted)">${escapeHtml(cName)}</span>
+              ${isTest && q.subcompetency ? `<span class="badge b-t">${escapeHtml(q.subcompetency)}</span>` : ''}
               <span style="font-size:11px;color:var(--ink-muted)">ID: #${q.id}</span>
             </div>
+            ${isTest && q.scenario ? `<p style="margin:6px 0;font-size:12.5px;color:var(--ink-secondary);line-height:1.5">${escapeHtml(q.scenario)}</p>` : ''}
             <p style="margin:6px 0;font-size:14px;font-weight:600;color:var(--ink);line-height:1.4">${escapeHtml(q.question_text)}</p>
             ${optsHtml}
             ${q.explanation ? `<div style="font-size:12px;color:var(--ink-muted);background:var(--surface-subtle);padding:6px 10px;border-radius:4px;margin-top:6px">💡 <b>Обоснование:</b> ${escapeHtml(q.explanation)}</div>` : ''}
@@ -2306,6 +2341,10 @@ function editAdminDiagQuestion(id) {
   document.getElementById('admDiagQ_type').value = q.type || 'test';
   document.getElementById('admDiagQ_comp').value = q.competency_index !== undefined ? q.competency_index : '0';
   document.getElementById('admDiagQ_text').value = q.question_text || '';
+  const scenarioEl = document.getElementById('admDiagQ_scenario');
+  if (scenarioEl) scenarioEl.value = q.scenario || '';
+  const subcompEl = document.getElementById('admDiagQ_subcomp');
+  if (subcompEl) subcompEl.value = q.subcompetency || '';
   document.getElementById('admDiagQ_explanation').value = q.explanation || '';
 
   const isTest = q.type !== 'self_assessment';
@@ -2342,6 +2381,8 @@ async function handleSaveAdminDiagQuestion(e) {
   const type = document.getElementById('admDiagQ_type').value;
   const compIdx = parseInt(document.getElementById('admDiagQ_comp').value, 10) || 0;
   const text = document.getElementById('admDiagQ_text').value.trim();
+  const scenario = (document.getElementById('admDiagQ_scenario')?.value || '').trim();
+  const subcompetency = (document.getElementById('admDiagQ_subcomp')?.value || '').trim();
   const explanation = document.getElementById('admDiagQ_explanation').value.trim();
 
   if (!text) {
@@ -2369,6 +2410,8 @@ async function handleSaveAdminDiagQuestion(e) {
     type,
     competency_index: compIdx,
     question_text: text,
+    scenario: type === 'test' ? scenario : '',
+    subcompetency: type === 'test' ? subcompetency : '',
     options,
     correct_index: correctIndex,
     explanation
@@ -2596,6 +2639,7 @@ async function loadDynamicDiagnosticQuestions() {
     const res = await api('/api/diagnostics/questions');
     if (res && Array.isArray(res.questions) && res.questions.length > 0) {
       TEST_QUESTIONS.length = 0;
+      state.testAnswers = {};
       res.questions.forEach(q => TEST_QUESTIONS.push(q));
       shuffleTestOptions(TEST_QUESTIONS);
       renderTest();
@@ -2862,7 +2906,7 @@ function renderCabinetDiagnostics(history) {
     ${history.map(item => {
       const d = new Date(item.created_at);
       const dateStr = `${('0' + d.getDate()).slice(-2)}.${('0' + (d.getMonth() + 1)).slice(-2)}.${d.getFullYear()}`;
-      const typeLabel = item.type === 'self_assessment' ? 'Лист самооценки' : (item.type === 'test_20' ? 'Комплексный тест (20)' : 'Кейс / Симуляция');
+      const typeLabel = item.type === 'self_assessment' ? 'Лист самооценки' : (item.type === 'test_20' ? 'Комплексный тест' : 'Кейс / Симуляция');
       const badgeClass = item.deficit_level === 'low' ? 'b-g' : (item.deficit_level === 'above_average' ? 'b-t' : (item.deficit_level === 'medium' ? 'b-a' : 'b-r'));
       const lvlLabel = item.deficit_level === 'low' ? 'Низкий' : (item.deficit_level === 'above_average' ? 'Выше среднего' : (item.deficit_level === 'medium' ? 'Средний' : 'Высокий'));
 

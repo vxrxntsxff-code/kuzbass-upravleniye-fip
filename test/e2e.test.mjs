@@ -540,12 +540,17 @@ test('E2E: медиатека — добавление и удаление фо�
 test('E2E: управление диагностикой — CRUD вопросов администратором', async () => {
   const publicQ = await api('/api/diagnostics/questions');
   assert.equal(publicQ.status, 200);
-  assert.equal(publicQ.data.questions.length, 20);
+  assert.equal(publicQ.data.questions.length, 231);
   assert.equal(publicQ.data.self_assessment.length, 5);
+  assert.ok(publicQ.data.questions.every(q => q.q && q.competency && Array.isArray(q.o) && q.o.length === 4), 'загружены диагностические материалы ИРО с компетенциями и 4 вариантами');
+  const byDir = [0, 0, 0, 0, 0];
+  publicQ.data.questions.forEach(q => { byDir[q.d]++; });
+  assert.deepEqual(byDir, [26, 32, 51, 55, 67], 'распределение заданий по 5 направлениям');
+  assert.ok(publicQ.data.questions.filter(q => q.scenario).length >= 230, 'у ситуационных заданий заполнен контекст');
 
   const adminList = await api('/api/admin/diagnostics/questions', { token: adminToken });
   assert.equal(adminList.status, 200);
-  assert.ok(adminList.data.questions.length >= 25);
+  assert.ok(adminList.data.questions.length >= 236);
 
   const newQ = await api('/api/admin/diagnostics/questions', {
     method: 'POST',

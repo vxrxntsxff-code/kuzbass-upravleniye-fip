@@ -340,11 +340,11 @@
       <p class="sub">Диагностика проходит в личном кабинете участника проекта</p>
       <div class="card">
         <p style="font-size:14px;line-height:1.7">
-          В личном кабинете доступны два стандартизированных инструмента: <b>лист самооценки</b> по пяти направлениям компетенций (шкала 0–4) и <b>комплексная диагностика</b> из 20 заданий с нормативными интерпретациями. Результаты сохраняются в вашем профиле. Пройдя диагностику до и после обучения по ИПР, вы увидите, как изменился уровень дефицитов.
+          В личном кабинете доступны два стандартизированных инструмента: <b>лист самооценки</b> по пяти направлениям компетенций (шкала 0–4) и <b>комплексная диагностика</b> — 231 ситуационное задание с выбором ответа по 9 компетенциям в рамках 5 направлений (диагностические материалы ИРО Кузбасса). Результаты сохраняются в вашем профиле. Пройдя диагностику до и после обучения по ИПР, вы увидите, как изменился уровень дефицитов.
         </p>
         <p style="margin-top:14px">
           <span class="chip">Лист самооценки · 5 направлений</span>
-          <span class="chip">Комплексная диагностика · 20 заданий</span>
+          <span class="chip">Комплексная диагностика · 231 задание</span>
           <span class="chip">Отчёт</span>
         </p>
         <p style="margin-top:16px"><a class="btn primary" href="#/login">Войти в личный кабинет</a></p>
@@ -695,13 +695,14 @@
         </div>
       </div>
 
-      <!-- Tab: Диагностика (комплексный тест из 20 заданий) -->
+      <!-- Tab: Диагностика (комплексный тест по диагностическим материалам ИРО Кузбасса) -->
       <div class="tabpane ct-pane" id="ct-diag">
         <div class="card">
           <h3>Комплексная диагностика: тестирование, кейсы, симуляционные задания</h3>
+          <p class="sub" style="margin:4px 0 14px">Диагностические материалы ИРО Кузбасса: 9 компетенций, 231 ситуационное задание с выбором ответа по 5 направлениям.</p>
 
           <div id="testProgressBar" style="display:flex;justify-content:space-between;align-items:center;background:var(--surface-subtle);padding:8px 14px;border-radius:var(--radius-sm);margin-bottom:16px;border:1px solid var(--border)">
-            <span style="font-size:12.5px;font-weight:700;color:var(--ink)">Прогресс прохождения: <span id="testAnsweredCount">0</span> из 20 заданий</span>
+            <span style="font-size:12.5px;font-weight:700;color:var(--ink)">Прогресс прохождения: <span id="testAnsweredCount">0</span> из <span id="testTotalCount">231</span> заданий</span>
             <div style="width:180px;height:6px;background:var(--border);border-radius:3px;overflow:hidden">
               <div id="testProgressFill" style="width:0%;height:6px;background:var(--accent-blue);border-radius:3px;transition:width 0.2s"></div>
             </div>
@@ -1259,7 +1260,7 @@
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:16px">
           <div>
             <h3 style="margin:0">Управление вопросами диагностики</h3>
-            <p class="sub" style="margin:4px 0 0">Редактирование, добавление и настройка заданий комплексного теста (20 ситуаций) и листа самооценки (5 направлений)</p>
+            <p class="sub" style="margin:4px 0 0">Редактирование, добавление и настройка заданий комплексного теста (диагностические материалы ИРО Кузбасса: 9 компетенций, 231 задание) и листа самооценки (5 направлений)</p>
           </div>
           <button class="btn primary sm" id="btnAdminAddDiagQuestion" type="button">➕ Добавить вопрос в диагностику</button>
         </div>
@@ -1290,8 +1291,18 @@
             </div>
 
             <div class="f-grp">
-              <label class="fl">Текст вопроса / кейс-ситуации</label>
-              <textarea class="inp" id="admDiagQ_text" rows="3" placeholder="Введите текст вопроса или практической управленческой ситуации..." required></textarea>
+              <label class="fl">Ситуация / контекст (необязательно)</label>
+              <textarea class="inp" id="admDiagQ_scenario" rows="3" placeholder="Описание управленческой ситуации, в которой нужно выбрать решение..."></textarea>
+            </div>
+
+            <div class="f-grp">
+              <label class="fl">Компетенция / субнаправление (необязательно)</label>
+              <input class="inp" id="admDiagQ_subcomp" placeholder="Например: Стратегическое мышление">
+            </div>
+
+            <div class="f-grp">
+              <label class="fl">Текст вопроса</label>
+              <textarea class="inp" id="admDiagQ_text" rows="2" placeholder="Введите вопрос к управленческой ситуации..." required></textarea>
             </div>
 
             <div id="admDiagOptionsGroup">
@@ -1330,7 +1341,7 @@
         <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:16px">
           <div style="font-size:13px;font-weight:600;color:var(--ink-muted)">Направление:</div>
           <div class="doc-filter-pills" id="admDiagFilters">
-            <button class="pill active" data-comp="all">Все (<span id="cntDiagAll">25</span>)</button>
+            <button class="pill active" data-comp="all">Все (<span id="cntDiagAll">236</span>)</button>
             <button class="pill" data-comp="0">1. Стратегия</button>
             <button class="pill" data-comp="1">2. ФХД</button>
             <button class="pill" data-comp="2">3. Персонал</button>
@@ -1576,6 +1587,7 @@
 
 <!-- Scripts -->
 <script src="js/logic.js"></script>
+<script src="js/diagnostic-materials.js"></script>
 <script src="js/data.js"></script>
 <script src="js/app.js"></script>
 </body>

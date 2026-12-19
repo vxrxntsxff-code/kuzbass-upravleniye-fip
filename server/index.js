@@ -321,8 +321,9 @@ app.post('/api/user/diagnostics', (req, res) => {
     details ? JSON.stringify(details).slice(0, 20000) : null
   );
 
-  // Если в деталях есть баллы по 5 компетенциям — автогенерация ИПР по дефицитам
-  if (details && Array.isArray(details.competencyScores)) {
+  // Если в деталях есть баллы по 5 компетенциям — автогенерация ИПР по дефицитам.
+  // Самооценка присылает competencyScores 0–4; комплексный тест — competencyPercents 0–100.
+  if (details && (Array.isArray(details.competencyScores) || Array.isArray(details.competencyPercents))) {
     const COMP_MODULES = [
       { name: 'Стратегическое управление', module: 'Модуль ДПО «Стратегическое управление и проектная деятельность»', format: 'Стратегическая лаборатория + онлайн-курс', result: 'Проект программы развития ОО' },
       { name: 'Финансово-хозяйственная деятельность', module: 'Практикум «План ФХД и закупки по 44-ФЗ для первого руководителя»', format: 'Финансовая лаборатория опорной площадки', result: 'Оптимизированный план ФХД' },
@@ -330,29 +331,37 @@ app.post('/api/user/diagnostics', (req, res) => {
       { name: 'Управление качеством образования', module: 'Модуль «Управление качеством образования и ВСОКО»', format: 'Лаборатория качества + аналитический практикум', result: 'Положение и инструментарий ВСОКО' },
       { name: 'Коммуникации', module: 'Модуль «Коммуникации и работа с общественностью»', format: 'Симулятор «Кризис в родительском чате»', result: 'Медиаплан и регламент кризисных коммуникаций ОО' }
     ];
+    const percents = Array.isArray(details.competencyPercents) ? details.competencyPercents : null;
+    const scores = Array.isArray(details.competencyScores) ? details.competencyScores : [];
 
-    details.competencyScores.slice(0, 5).forEach((scoreVal, index) => {
-      const s = Number(scoreVal);
-      if (Number.isFinite(s) && s <= 2 && COMP_MODULES[index]) {
-        const item = COMP_MODULES[index];
-        const existing = db.prepare('SELECT id FROM ipr_items WHERE user_id = ? AND competency = ?').get(user.id, item.name);
-        if (!existing) {
-          db.prepare(`
-            INSERT INTO ipr_items (user_id, competency, deficit_score, recommended_module, action_format, target_result, deadline, mentor_name, status)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'planned')
-          `).run(
-            user.id,
-            item.name,
-            Math.round(s * 25),
-            item.module,
-            item.format,
-            item.result,
-            '2027-04-30',
-            'Эксперт Лиги ИРО Кузбасса'
-          );
-        }
+    for (let index = 0; index < 5; index++) {
+      if (!COMP_MODULES[index]) continue;
+      const hasPercent = percents && percents[index] !== undefined && percents[index] !== null;
+      const pct = hasPercent ? Number(percents[index]) : NaN;
+      const raw = Number(scores[index]);
+      const isDeficit = hasPercent
+        ? Number.isFinite(pct) && pct <= 50
+        : Number.isFinite(raw) && raw <= 2;
+      if (!isDeficit) continue;
+
+      const item = COMP_MODULES[index];
+      const existing = db.prepare('SELECT id FROM ipr_items WHERE user_id = ? AND competency = ?').get(user.id, item.name);
+      if (!existing) {
+        db.prepare(`
+          INSERT INTO ipr_items (user_id, competency, deficit_score, recommended_module, action_format, target_result, deadline, mentor_name, status)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'planned')
+        `).run(
+          user.id,
+          item.name,
+          Math.round(hasPercent ? pct : raw * 25),
+          item.module,
+          item.format,
+          item.result,
+          '2027-04-30',
+          'Эксперт Лиги ИРО Кузбасса'
+        );
       }
-    });
+    }
   }
 
   const saved = db.prepare('SELECT * FROM diagnostic_results WHERE id = ?').get(info.lastInsertRowid);
@@ -942,13 +951,15 @@ app.get('/api/future-frame', async (req, res) => {
 app.get('/api/diagnostics/questions', (req, res) => {
   try {
     const testQuestions = db.prepare(`
-      SELECT id, competency_index, question_text, options_json, correct_index, explanation, order_num
+      SELECT id, competency_index, question_text, scenario, subcompetency, options_json, correct_index, explanation, order_num
       FROM diagnostic_questions
       WHERE type = 'test' AND is_active = 1
-      ORDER BY order_num, id
+      ORDER BY competency_index, order_num, id
     `).all().map(q => ({
       id: q.id,
       d: q.competency_index,
+      competency: q.subcompetency || '',
+      scenario: q.scenario || '',
       q: q.question_text,
       o: JSON.parse(q.options_json || '[]'),
       c: q.correct_index,
@@ -997,7 +1008,7 @@ app.post('/api/admin/diagnostics/questions', (req, res) => {
   const admin = requireAdmin(req, res);
   if (!admin) return;
 
-  const { type, competency_index, question_text, options, correct_index, explanation, order_num } = req.body || {};
+  const { type, competency_index, question_text, scenario, subcompetency, options, correct_index, explanation, order_num } = req.body || {};
   const safeText = String(question_text || '').trim();
   if (!safeText) return res.status(400).json({ error: 'Укажите текст вопроса' });
 
@@ -1007,12 +1018,15 @@ app.post('/api/admin/diagnostics/questions', (req, res) => {
   const correctIdx = Math.max(0, parseInt(correct_index, 10) || 0);
 
   const info = db.prepare(`
-    INSERT INTO diagnostic_questions (type, competency_index, question_text, options_json, correct_index, explanation, order_num)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO diagnostic_questions
+      (type, competency_index, question_text, scenario, subcompetency, options_json, correct_index, explanation, order_num)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     qType,
     compIdx,
     safeText.slice(0, 2000),
+    String(scenario || '').trim().slice(0, 4000),
+    String(subcompetency || '').trim().slice(0, 200),
     JSON.stringify(optionsArr),
     correctIdx,
     String(explanation || '').slice(0, 2000),
@@ -1033,13 +1047,15 @@ app.put('/api/admin/diagnostics/questions/:id', (req, res) => {
   const existing = db.prepare('SELECT * FROM diagnostic_questions WHERE id = ?').get(id);
   if (!existing) return res.status(404).json({ error: 'Вопрос не найден' });
 
-  const { type, competency_index, question_text, options, correct_index, explanation, order_num, is_active } = req.body || {};
+  const { type, competency_index, question_text, scenario, subcompetency, options, correct_index, explanation, order_num, is_active } = req.body || {};
 
   db.prepare(`
     UPDATE diagnostic_questions
     SET type = COALESCE(?, type),
         competency_index = COALESCE(?, competency_index),
         question_text = COALESCE(?, question_text),
+        scenario = COALESCE(?, scenario),
+        subcompetency = COALESCE(?, subcompetency),
         options_json = COALESCE(?, options_json),
         correct_index = COALESCE(?, correct_index),
         explanation = COALESCE(?, explanation),
@@ -1050,6 +1066,8 @@ app.put('/api/admin/diagnostics/questions/:id', (req, res) => {
     type !== undefined ? (type === 'self_assessment' ? 'self_assessment' : 'test') : null,
     competency_index !== undefined ? parseInt(competency_index, 10) : null,
     question_text !== undefined ? String(question_text).trim().slice(0, 2000) : null,
+    scenario !== undefined ? String(scenario || '').trim().slice(0, 4000) : null,
+    subcompetency !== undefined ? String(subcompetency || '').trim().slice(0, 200) : null,
     options !== undefined ? JSON.stringify(Array.isArray(options) ? options : []) : null,
     correct_index !== undefined ? parseInt(correct_index, 10) : null,
     explanation !== undefined ? String(explanation).slice(0, 2000) : null,
@@ -1171,7 +1189,7 @@ app.get('/api/admin/diagnostics/export-csv', (req, res) => {
         clean(r.position),
         clean(r.phone),
         clean(r.email),
-        clean(r.type === 'self_assessment' ? 'Самооценка' : 'Комплексный тест (20)'),
+        clean(r.type === 'self_assessment' ? 'Самооценка' : 'Комплексный тест'),
         r.score_percent !== undefined ? r.score_percent : 0,
         clean(r.deficit_level),
         scores[0] !== undefined ? scores[0] : '',
