@@ -3301,9 +3301,12 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // Плавное появление блоков при прокрутке (в духе scrolltide):
   // каскад внутри одного контейнера, одноразовое срабатывание
-  const revealEls = document.querySelectorAll(
+  // Карточки внутри вкладок личного кабинета не прячем до скролла:
+  // высокий тест (231 задание) не достигает порога IntersectionObserver
+  // и оставался бы с opacity: 0 при переключении на вкладку «Диагностика».
+  const revealEls = [...document.querySelectorAll(
     '.card, .stat, .flow .st, .scale-item, .doc-row, .task-pill, .md-node, .micro-item, .quote-box, .mission-box, .note-strip, .schema-box'
-  );
+  )].filter(el => !el.closest('.tabpane'));
   revealEls.forEach(el => {
     el.classList.add('reveal');
     const siblings = el.parentElement ? [...el.parentElement.children].filter(c => c.classList.contains('reveal')) : [];
